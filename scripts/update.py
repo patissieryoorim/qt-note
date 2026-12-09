@@ -45,6 +45,7 @@ def main():
         except Exception as e:
             print(d, "본문 실패:", e)
             w = k = None
+        print(d, "두란노:", w["ref"] if w else "없음", "/ 영상:", "있음" if q.video(d, items) else "없음")
         if w and k:
             w["sectionsGae"] = k["sections"]
             doc.update(w)

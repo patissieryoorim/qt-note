@@ -39,7 +39,8 @@
 [hidden] { display: none !important; }
 #dateLabel, #todayBtn, .tabs button { white-space: nowrap; flex: none; }
 @media (max-width: 420px) {
-  header { gap: 6px; }
+  header { gap: 6px; flex-wrap: wrap; row-gap: 4px; }
+  .tabs { margin-left: auto; }
   .datenav button.arrow { width: 30px; }
   #dateLabel { padding: 4px 4px; gap: 4px; }
   #todayBtn { margin-left: 2px; padding: 2px 7px; }

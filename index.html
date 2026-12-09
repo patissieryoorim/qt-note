@@ -36,6 +36,8 @@
   --accent: #a9b6f2; --mark: rgba(244, 196, 48, .28); --mark-strong: #f0c24a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+h1, .passage, .hl-read, .memo-read p, .video .t { word-break: keep-all; overflow-wrap: anywhere; }
 body {
   background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.6;
   padding-left: max(16px, env(safe-area-inset-left, 0px));

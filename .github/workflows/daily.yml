@@ -1,0 +1,46 @@
+name: 매일 본문 넣기
+
+on:
+  schedule:
+    - cron: "10 21 * * *"   # 한국 시간 06:10
+    - cron: "0 23 * * *"    # 한국 시간 08:00 (새벽 영상이 늦게 올라온 날 대비)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 본문·영상·설교 가져오기
+        if: github.event_name != 'push'
+        run: python3 -X utf8 scripts/update.py
+      - name: 바뀐 내용 저장
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "qt-note-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "본문 $(TZ=Asia/Seoul date +%F)" && git push)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}

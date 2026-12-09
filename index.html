@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="묵상노트">
+<meta name="theme-color" content="#f6f6f3">
+<title>묵상노트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: 한 줄짜리 묵상 노트 — 날짜 → 본문(눌러서 형광펜) → 내 기록. 새벽빛의 차분한 남색 위에 금빛 형광펜 하나만. */
+:root {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --fg: #1f2230;
+  --muted: #6c7080;
+  --line: #e3e3de;
+  --accent: #2f3c78;
+  --mark: rgba(244, 196, 48, .45);
+  --mark-strong: #c99a12;
+  --font-scripture: "Gowun Batang", "AppleMyungjo", "Batang", serif;
+  --font-ui: "IBM Plex Sans KR", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14161f; --surface: #1c1f2b; --fg: #e7e8ee; --muted: #9a9eae; --line: #2c3040;
+    --accent: #a9b6f2; --mark: rgba(244, 196, 48, .28); --mark-strong: #f0c24a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14161f; --surface: #1c1f2b; --fg: #e7e8ee; --muted: #9a9eae; --line: #2c3040;
+  --accent: #a9b6f2; --mark: rgba(244, 196, 48, .28); --mark-strong: #f0c24a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 48px;
+}
+.wrap { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible, textarea:focus-visible, .v:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); padding-block: 8px; z-index: 2; }
+.datenav { display: flex; align-items: center; gap: 2px; }
+.datenav button.arrow { width: 34px; height: 34px; border-radius: 50%; font-size: 18px; color: var(--muted); }
+.datenav button.arrow:hover { background: var(--line); color: var(--fg); }
+.datenav button.arrow:disabled { opacity: .3; cursor: default; background: none; }
+#dateLabel { font-weight: 600; font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; }
+#dateLabel:hover, #dateLabel[aria-expanded="true"] { background: var(--line); }
+#dateLabel svg { stroke: var(--muted); fill: none; }
+.datenav { position: relative; }
+.minical { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: min(300px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: 0 8px 28px rgba(20, 24, 40, .14); display: flex; flex-direction: column; gap: 8px; }
+.minical[hidden] { display: none; }
+.minical .calgrid .day { font-size: 13px; border-radius: 8px; }
+#todayBtn { font-size: 12px; color: var(--accent); padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; margin-left: 4px; }
+.tabs { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.tabs button { padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+
+.titlebox { display: flex; flex-direction: column; gap: 4px; }
+.refrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ver { display: flex; gap: 2px; font-size: 12px; }
+.ver button { padding: 2px 8px; border-radius: 999px; color: var(--muted); }
+.ver button[aria-pressed="true"] { color: var(--accent); font-weight: 600; background: var(--line); }
+.ref { font-size: 13px; color: var(--muted); letter-spacing: .02em; }
+h1 { font-family: var(--font-scripture); font-weight: 700; font-size: 26px; line-height: 1.35; margin: 0; text-wrap: balance; }
+
+.videos { display: flex; flex-direction: column; gap: 8px; }
+.videos[hidden] { display: none; }
+.video { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: inherit; }
+.video:hover { border-color: var(--accent); }
+.video .play { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+.video .play svg { fill: var(--bg); margin-left: 2px; }
+.video .txt { min-width: 0; display: flex; flex-direction: column; }
+.video .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.video .s { font-size: 12px; color: var(--muted); }
+
+.passage { display: flex; flex-direction: column; gap: 14px; font-family: var(--font-scripture); font-size: 17px; line-height: 1.95; }
+.passage .sh { font-family: var(--font-ui); font-size: 13px; font-weight: 600; color: var(--fg); margin: 4px 0 -8px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.passage .sh small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.passage h2 { font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--muted); margin: 6px 0 -6px; letter-spacing: .04em; }
+.passage p { margin: 0; }
+.v { cursor: pointer; border-radius: 3px; transition: background-color .15s; -webkit-tap-highlight-color: transparent; }
+.v sup { font-family: var(--font-ui); font-size: 10px; color: var(--muted); margin-right: 3px; vertical-align: 5px; }
+.v.on { background: linear-gradient(transparent 45%, var(--mark) 45%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.v.on sup { color: var(--mark-strong); font-weight: 600; }
+.hint { font-family: var(--font-ui); font-size: 12px; color: var(--muted); }
+
+.mine { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--line); padding-top: 22px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; font-weight: 600; }
+textarea { width: 100%; min-height: 84px; resize: none; overflow: hidden; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; line-height: 1.7; }
+textarea#memo { min-height: 140px; }
+.memohead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mic { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent); padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.mic svg { fill: var(--accent); stroke: var(--accent); }
+.mic[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.mic[aria-pressed="true"] svg { fill: var(--bg); stroke: var(--bg); animation: micpulse 1.2s ease-in-out infinite; }
+@keyframes micpulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .mic[aria-pressed="true"] svg { animation: none; } }
+.status { font-size: 12px; color: var(--muted); min-height: 1em; text-align: right; }
+
+.empty { color: var(--muted); padding: 28px 0; text-align: center; font-size: 14px; }
+
+#allView { display: flex; flex-direction: column; gap: 26px; }
+#allView[hidden] { display: none; }
+.cal { display: flex; flex-direction: column; gap: 10px; }
+.calhead { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calhead .arrow { width: 34px; height: 34px; border-radius: 50%; font-size: 18px; color: var(--muted); }
+.calhead .arrow:hover { background: var(--line); color: var(--fg); }
+.calhead .arrow:disabled { opacity: .3; cursor: default; background: none; }
+.calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.calgrid .wd { font-size: 11px; color: var(--muted); padding-bottom: 4px; }
+.calgrid .day { position: relative; aspect-ratio: 1; max-width: 100%; border-radius: 10px; font-size: 14px; font-variant-numeric: tabular-nums; display: grid; place-items: center; }
+.calgrid .day:hover:not(:disabled) { background: var(--line); }
+.calgrid .day:disabled { color: var(--line); cursor: default; }
+.calgrid .day.rec { background: var(--mark); }
+.calgrid .day.today { font-weight: 700; color: var(--accent); }
+.calgrid .day[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.caldetail { display: flex; flex-direction: column; gap: 18px; border-top: 1px solid var(--line); padding-top: 22px; }
+.v.ro { cursor: default; }
+.hl-read { margin: 0; font-family: var(--font-scripture); font-size: 16px; line-height: 1.9; }
+.hl-read b { font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: var(--mark-strong); margin-right: 6px; }
+.hl-read span { background: linear-gradient(transparent 45%, var(--mark) 45%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.memo-read { display: flex; flex-direction: column; gap: 6px; }
+.memo-read .lbl { font-size: 13px; font-weight: 600; }
+.memo-read p { margin: 0; white-space: pre-wrap; line-height: 1.75; }
+.go { align-self: flex-start; font-size: 13px; color: var(--accent); padding: 6px 0; }
+@media (prefers-reduced-motion: reduce) { .v { transition: none; } }
+.backup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-top: 1px solid var(--line); padding-top: 18px; font-size: 12px; color: var(--muted); }
+.backup button, .backup label { font-size: 13px; color: var(--accent); padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.backup p { flex-basis: 100%; margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="datenav">
+      <button class="arrow" id="prevBtn" aria-label="전날">‹</button>
+      <button id="dateLabel" aria-haspopup="dialog" aria-expanded="false" aria-controls="miniCal"></button>
+      <button class="arrow" id="nextBtn" aria-label="다음날">›</button>
+      <button id="todayBtn" hidden>오늘</button>
+      <div class="minical" id="miniCal" role="dialog" aria-label="날짜 고르기" hidden>
+        <div class="calhead">
+          <button class="arrow" id="miniPrev" aria-label="이전 달">‹</button>
+          <span id="miniTitle"></span>
+          <button class="arrow" id="miniNext" aria-label="다음 달">›</button>
+        </div>
+        <div class="calgrid" id="miniGrid"></div>
+      </div>
+    </div>
+    <div class="tabs" role="group" aria-label="보기">
+      <button id="tabDay" aria-pressed="true">묵상</button>
+      <button id="tabAll" aria-pressed="false">모아보기</button>
+    </div>
+  </header>
+
+  <main id="dayView" class="wrap" style="gap:22px">
+    <div class="titlebox">
+      <div class="refrow">
+        <span class="ref" id="ref"></span>
+        <div class="ver" id="ver" role="group" aria-label="번역" hidden>
+          <button id="verW" aria-pressed="true">우리말성경</button>
+          <button id="verK" aria-pressed="false">개역개정</button>
+        </div>
+      </div>
+      <h1 id="title"></h1>
+    </div>
+    <div class="videos" id="videos" hidden></div>
+    <section class="passage" id="passage"></section>
+    <section class="passage" id="sermonPassage" hidden></section>
+    <p class="hint" id="hint" hidden>마음에 닿는 구절을 누르면 형광펜이 칠해져요.</p>
+
+    <section class="mine">
+      <div class="field">
+        <div class="memohead">
+          <label for="memo">묵상</label>
+          <button id="micBtn" class="mic" type="button" aria-pressed="false" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="4.5" y="1" width="5" height="8" rx="2.5"/><path d="M2.5 6.5a4.5 4.5 0 0 0 9 0M7 11v2" fill="none" stroke-width="1.4" stroke-linecap="round"/></svg><span id="micText">음성으로 기록하기</span></button>
+        </div>
+        <textarea id="memo" placeholder="느낀 점, 적용, 기도"></textarea>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+  </main>
+
+  <main id="allView" hidden>
+    <div class="cal">
+      <div class="calhead">
+        <button class="arrow" id="calPrev" aria-label="이전 달">‹</button>
+        <span id="calTitle"></span>
+        <button class="arrow" id="calNext" aria-label="다음 달">›</button>
+      </div>
+      <div class="calgrid" id="calGrid"></div>
+    </div>
+    <div class="caldetail" id="calDetail"></div>
+    <div class="backup">
+      <p>기록은 이 기기의 브라우저에만 저장돼요. 휴대폰을 바꾸거나 브라우저 기록을 지우기 전에 백업해 두세요.</p>
+      <button id="exportBtn" type="button">기록 백업하기</button>
+      <label for="importFile">백업 불러오기</label>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <span id="backupMsg" role="status"></span>
+    </div>
+  </main>
+</div>
+
+<script>
+const WD = ['일','월','화','수','목','금','토'];
+const kstToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date());
+const shift = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const label = iso => { const d = new Date(iso + 'T12:00:00Z'); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${WD[d.getUTCDay()]}`; };
+const $ = id => document.getElementById(id);
+
+const state = { date: kstToday(), days: {}, notes: {}, view: 'day', db: null, loaded: false, ver: 'w' };
+const secs = day => (state.ver === 'k' && day.sectionsGae) ? day.sectionsGae : (day.sections || []);
+let saveTimer = null, saving = Promise.resolve(), dirtyDate = null;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function note(date) { return state.notes[date] || { highlights: [], verse: '', memo: '' }; }
+
+function renderDay() {
+  const date = state.date, today = kstToday();
+  $('dateLabel').replaceChildren(document.createTextNode(label(date)));
+  $('dateLabel').insertAdjacentHTML('beforeend', '<svg width="14" height="14" viewBox="0 0 14 14" stroke-width="1.4" aria-hidden="true"><rect x="1.5" y="2.5" width="11" height="10" rx="2"/><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3"/></svg>');
+  $('todayBtn').hidden = date === today;
+  $('nextBtn').disabled = date >= today;
+  const day = state.days[date];
+  const n = note(date);
+  const hasQt = !!(day && (day.sections || []).length);
+  const groups = sermonGroups(day);
+  $('ref').textContent = hasQt ? day.ref : groups.length ? '주일 설교' : '';
+  $('title').textContent = hasQt ? day.title : [...new Set(groups.map(g => g.name))].join(' / ');
+
+  renderVideos(day);
+
+  const box = $('passage'); box.replaceChildren();
+  if (hasQt) {
+    const hl = new Set(n.highlights || []);
+    fillSections(box, secs(day), (si, v) => hl.has(v), (si, v) => toggle(v));
+  } else if (!groups.length) {
+    box.append(el('p', 'empty', !(date in state.days) ? '불러오는 중…' : date === today ? '오늘 본문은 아침 6시쯤 들어와요.' : '이 날의 본문은 없어요.'));
+  }
+  box.hidden = !box.childNodes.length;
+
+  // 주일 설교 본문(개역개정) — 목사님별로, 같은 본문이면 한 번만
+  const sp = $('sermonPassage'); sp.replaceChildren();
+  for (const g of groups) {
+    const hl = new Set((n.shl || {})[g.key] || []);
+    const head = el('div', 'sh'); head.append(el('span', null, g.preachers.join(' · ') || '주일 설교'), el('small', null, '개역개정'));
+    sp.append(head);
+    fillSections(sp, g.sections, (si, v) => hl.has(`${si}.${v}`), (si, v) => toggleSermon(g.key, `${si}.${v}`));
+  }
+  sp.hidden = !groups.length;
+
+  $('ver').hidden = !(hasQt && day.sectionsGae);
+  $('verW').setAttribute('aria-pressed', state.ver === 'w'); $('verK').setAttribute('aria-pressed', state.ver === 'k');
+  $('hint').hidden = !(hasQt || groups.length) || hlCount(n) > 0;
+  if (dict.on && dict.date !== date) dict.api.stop().catch(() => {});
+  if (document.activeElement !== $('memo') && !(dict.on && dict.date === date)) $('memo').value = n.memo || '';
+  fitMemo();
+}
+
+// 새벽기도회 영상과 주일 설교 영상(목사님별로 하나씩)을 유튜브 링크 카드로 보여준다
+function renderVideos(day) {
+  const box = $('videos'); box.replaceChildren();
+  const cards = [];
+  const ok = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id);
+  if (day && ok(day.video)) cards.push({ id: day.video.id, t: day.video.title || '새벽기도회', s: '서울드림교회 · 유튜브에서 열기' });
+  for (const sm of (day && day.sermons) || []) if (ok(sm)) {
+    cards.push({ id: sm.id, t: sm.name || sm.title, s: ['주일 설교', sm.preacher, sm.passage].filter(Boolean).join(' · ') });
+  }
+  for (const c of cards) {
+    const a = el('a', 'video'); a.href = 'https://www.youtube.com/watch?v=' + c.id; a.target = '_blank'; a.rel = 'noopener';
+    const play = el('span', 'play'); play.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 1l11 6-11 6z"/></svg>';
+    const txt = el('span', 'txt'); txt.append(el('span', 't', c.t), el('span', 's', c.s));
+    a.append(play, txt); box.append(a);
+  }
+  box.hidden = !cards.length;
+}
+
+// 본문을 소제목·절 단위로 그리고, 절을 누르면 형광펜을 칠한다
+function fillSections(box, sections, isOn, onTap) {
+  sections.forEach((sec, si) => {
+    if (sec.h) box.append(el('h2', null, sec.h));
+    const p = el('p');
+    for (const vs of sec.verses || []) {
+      const on = isOn(si, vs.n);
+      const s = el('span', 'v' + (on ? ' on' : ''));
+      s.append(el('sup', null, vs.n), document.createTextNode(vs.t + ' '));
+      s.tabIndex = 0; s.setAttribute('role', 'button'); s.setAttribute('aria-pressed', on);
+      s.onclick = () => onTap(si, vs.n);
+      s.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(si, vs.n); } };
+      p.append(s);
+    }
+    box.append(p);
+  });
+}
+
+// 주일 설교를 본문별로 묶는다. 두 목사님이 같은 본문이면 한 번만 보여준다.
+function sermonGroups(day) {
+  const groups = [];
+  for (const sm of (day && day.sermons) || []) {
+    if (!(sm.sections || []).length) continue;
+    const sig = sm.sections.map(x => x.h).join('|');
+    const g = groups.find(x => x.sig === sig);
+    if (g) { if (sm.preacher) g.preachers.push(sm.preacher); continue; }
+    groups.push({ key: sm.id, sig, name: sm.name, sections: sm.sections, preachers: sm.preacher ? [sm.preacher] : [] });
+  }
+  return groups;
+}
+
+const hlCount = n => (n.highlights || []).length + Object.values(n.shl || {}).reduce((a, x) => a + x.length, 0);
+
+function fitMemo() {
+  const t = $('memo'); if ($('dayView').hidden) return;
+  t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px';
+}
+
+const hasRecord = d => { const n = state.notes[d]; return !!n && (hlCount(n) > 0 || !!(n.memo || '').trim()); };
+
+// 한 달 달력을 그린다. 기록한 날은 형광펜 색, 오늘은 굵게, 미래는 누를 수 없음.
+function drawMonth(grid, titleEl, nextBtn, month, selected, onPick) {
+  const today = kstToday();
+  const [y, m] = month.split('-').map(Number);
+  titleEl.textContent = `${y}년 ${m}월`;
+  nextBtn.disabled = month >= today.slice(0, 7);
+  grid.replaceChildren();
+  for (const w of WD) grid.append(el('span', 'wd', w));
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  for (let i = 0; i < first; i++) grid.append(el('span'));
+  for (let dd = 1; dd <= last; dd++) {
+    const iso = `${month}-${String(dd).padStart(2, '0')}`;
+    const b = el('button', 'day', dd);
+    if (hasRecord(iso)) b.classList.add('rec');
+    if (iso === today) b.classList.add('today');
+    if (iso > today) b.disabled = true;
+    b.setAttribute('aria-pressed', iso === selected);
+    b.setAttribute('aria-label', label(iso) + (hasRecord(iso) ? ', 기록 있음' : ''));
+    b.onclick = () => onPick(iso);
+    grid.append(b);
+  }
+}
+const addMonth = (month, k) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7); };
+
+function renderAll() {
+  if (!state.calMonth) state.calMonth = state.date.slice(0, 7);
+  if (!state.calSel) state.calSel = state.date;
+  drawMonth($('calGrid'), $('calTitle'), $('calNext'), state.calMonth, state.calSel, iso => { state.calSel = iso; renderAll(); });
+
+  const box = $('calDetail'); box.replaceChildren();
+  const d = state.calSel, day = state.days[d], n = note(d);
+  box.append(el('span', 'ref', label(d)));
+  const blocks = allBlocks(d);
+  if (!blocks.length && !(n.memo || '').trim()) box.append(el('p', 'empty', '이 날은 기록이 없어요.'));
+  for (const blk of blocks) {
+    const q = el('p', 'hl-read');
+    q.append(el('b', null, `[${blk.where}]`), el('span', null, blk.text));
+    box.append(q);
+  }
+  if ((n.memo || '').trim()) {
+    const mm = el('div', 'memo-read');
+    mm.append(el('span', 'lbl', '묵상'), el('p', null, n.memo.trim()));
+    box.append(mm);
+  }
+  const go = el('button', 'go', '이 날 묵상 쓰기 →');
+  go.onclick = () => { state.date = d; setView('day'); };
+  box.append(go);
+}
+
+function render() { state.view === 'day' ? renderDay() : renderAll(); }
+
+function setView(v) {
+  state.view = v;
+  $('dayView').hidden = v !== 'day'; $('allView').hidden = v !== 'all';
+  $('tabDay').setAttribute('aria-pressed', v === 'day'); $('tabAll').setAttribute('aria-pressed', v === 'all');
+  document.querySelector('.datenav').style.visibility = v === 'day' ? 'visible' : 'hidden';
+  render(); window.scrollTo(0, 0);
+}
+
+// 기록은 이 기기 브라우저(localStorage)에만 저장한다 — 다른 사람에게 보내지 않음
+const KEY = 'qtnote.notes.v1';
+function loadNotes() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } }
+function persist(date) {
+  const n = note(date);
+  const body = { highlights: [...(n.highlights || [])].sort((a, b) => a - b), shl: n.shl || {}, memo: n.memo || '', updatedAt: new Date().toISOString() };
+  const empty = !body.highlights.length && !Object.keys(body.shl).length && !body.memo.trim();
+  const all = loadNotes();
+  if (empty) delete all[date]; else all[date] = body;
+  try { localStorage.setItem(KEY, JSON.stringify(all)); $('status').textContent = '저장됨'; }
+  catch { $('status').textContent = '저장하지 못했어요. 브라우저의 개인정보 보호(시크릿) 모드인지 확인해 주세요.'; }
+}
+
+const BOOKS = {창세기:'창',출애굽기:'출',레위기:'레',민수기:'민',신명기:'신',여호수아:'수',사사기:'삿',룻기:'룻',사무엘상:'삼상',사무엘하:'삼하',열왕기상:'왕상',열왕기하:'왕하',역대상:'대상',역대하:'대하',에스라:'스',느헤미야:'느',에스더:'에',욥기:'욥',시편:'시',잠언:'잠',전도서:'전',아가:'아',이사야:'사',예레미야:'렘',예레미야애가:'애',에스겔:'겔',다니엘:'단',호세아:'호',요엘:'욜',아모스:'암',오바댜:'옵',요나:'욘',미가:'미',나훔:'나',하박국:'합',스바냐:'습',학개:'학',스가랴:'슥',말라기:'말',마태복음:'마',마가복음:'막',누가복음:'눅',요한복음:'요',사도행전:'행',로마서:'롬',고린도전서:'고전',고린도후서:'고후',갈라디아서:'갈',에베소서:'엡',빌립보서:'빌',골로새서:'골',데살로니가전서:'살전',데살로니가후서:'살후',디모데전서:'딤전',디모데후서:'딤후',디도서:'딛',빌레몬서:'몬',히브리서:'히',야고보서:'약',베드로전서:'벧전',베드로후서:'벧후',요한일서:'요일',요한이서:'요이',요한삼서:'요삼',유다서:'유',요한계시록:'계'};
+
+// 형광펜 칠한 절을 이어진 것끼리 묶는다 → [{where: "고후 8:2-3", text}]
+// ref는 "고린도후서 8:1~8"처럼 책 이름과 장이 앞에 오는 참조, sections는 그 본문
+function verseBlocks(ref, highlights, sections) {
+  if (!highlights.length) return [];
+  const m = (ref || '').match(/^(.*?)\s*(\d+):/);
+  const where = m ? `${BOOKS[m[1].trim()] || m[1].trim()} ${m[2]}:` : '';
+  const text = {}; for (const sec of sections) for (const vs of sec.verses || []) text[vs.n] = vs.t;
+  const nums = [...highlights].filter(x => text[x] != null).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < nums.length;) {
+    let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    out.push({ where: where + (i === j ? `${nums[i]}` : `${nums[i]}-${nums[j]}`), text: nums.slice(i, j + 1).map(x => text[x]).join(' ') });
+    i = j + 1;
+  }
+  return out;
+}
+
+// 한 날의 형광펜 구절 전부: 생명의 삶 본문 + 주일 설교 본문(소제목마다 책·장이 다를 수 있음)
+function allBlocks(date) {
+  const day = state.days[date], n = note(date); if (!day) return [];
+  const out = (day.sections || []).length ? verseBlocks(day.ref, n.highlights || [], secs(day)) : [];
+  for (const g of sermonGroups(day)) {
+    const keys = (n.shl || {})[g.key] || [];
+    g.sections.forEach((sec, si) => {
+      const nums = keys.filter(k => k.startsWith(si + '.')).map(k => +k.split('.')[1]);
+      out.push(...verseBlocks(sec.h, nums, [sec]));
+    });
+  }
+  return out;
+}
+
+function toggleSermon(key, id) {
+  const d = state.date, n = { ...note(d) };
+  const shl = { ...(n.shl || {}) }, set = new Set(shl[key] || []);
+  set.has(id) ? set.delete(id) : set.add(id);
+  shl[key] = [...set]; if (!shl[key].length) delete shl[key];
+  n.shl = shl; state.notes[d] = n;
+  renderDay(); persist(d);
+}
+
+function toggle(num) {
+  const d = state.date, n = { ...note(d) };
+  const set = new Set(n.highlights || []);
+  set.has(num) ? set.delete(num) : set.add(num);
+  n.highlights = [...set]; state.notes[d] = n;
+  renderDay(); persist(d);
+}
+
+function onType() {
+  const d = state.date;
+  state.notes[d] = { ...note(d), memo: $('memo').value };
+  $('status').textContent = ''; dirtyDate = d;
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { dirtyDate = null; persist(d); }, 800);
+}
+function flush() { if (dirtyDate) { clearTimeout(saveTimer); const d = dirtyDate; dirtyDate = null; persist(d); } }
+
+$('memo').addEventListener('input', () => { fitMemo(); onType(); });
+
+// 음성으로 기록하기: 받아쓴 말을 묵상 칸 끝에 이어 붙인다 (지원되는 곳에서만 버튼이 보임)
+const dict = { api: null, on: false, base: '', said: '', date: null };
+function dictShow(partial) {
+  const sep = dict.base && !/\s$/.test(dict.base) ? '\n' : '';
+  $('memo').value = dict.base + sep + dict.said + (partial || '');
+  fitMemo();
+}
+$('micBtn').onclick = () => {
+  const d = dict.api; if (!d) return;
+  if (dict.on) { d.stop().catch(() => {}); return; }
+  dict.base = $('memo').value; dict.said = ''; dict.date = state.date;
+  d.start().catch(e => {
+    if (e && e.code === 'not_granted') $('micBtn').hidden = true;
+    else { $('status').textContent = '음성 입력을 시작하지 못했어요. 다시 눌러 주세요.'; }
+  });
+};
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  const r = new SR(); r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true;
+  const setOn = on => {
+    dict.on = on;
+    $('micBtn').setAttribute('aria-pressed', on);
+    $('micText').textContent = on ? '듣는 중 · 누르면 멈춤' : '음성으로 기록하기';
+    if (!on && dict.date === state.date) { $('memo').value = $('memo').value.replace(/\s+$/, ''); fitMemo(); onType(); flush(); }
+  };
+  r.onstart = () => setOn(true);
+  r.onend = () => setOn(false);
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') $('status').textContent = '마이크 사용을 허용해야 음성으로 기록할 수 있어요.'; };
+  r.onresult = e => {
+    if (dict.date !== state.date) return;
+    let partial = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) { if (t.trim()) dict.said += t.trim() + ' '; } else partial += t;
+    }
+    dictShow(partial); onType();
+  };
+  dict.api = { start: async () => r.start(), stop: async () => r.stop() };
+  $('micBtn').hidden = false;
+})();
+
+// 날짜를 누르면 작은 달력이 열린다
+function drawMini() { drawMonth($('miniGrid'), $('miniTitle'), $('miniNext'), state.miniMonth, state.date, iso => { flush(); state.date = iso; $('status').textContent = ''; closeMini(); renderDay(); }); }
+function openMini() { state.miniMonth = state.date.slice(0, 7); drawMini(); $('miniCal').hidden = false; $('dateLabel').setAttribute('aria-expanded', 'true'); }
+function closeMini() { $('miniCal').hidden = true; $('dateLabel').setAttribute('aria-expanded', 'false'); }
+$('dateLabel').onclick = e => { e.stopPropagation(); $('miniCal').hidden ? openMini() : closeMini(); };
+$('miniPrev').onclick = () => { state.miniMonth = addMonth(state.miniMonth, -1); drawMini(); };
+$('miniNext').onclick = () => { state.miniMonth = addMonth(state.miniMonth, 1); drawMini(); };
+$('miniCal').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('click', () => { if (!$('miniCal').hidden) closeMini(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('miniCal').hidden) { closeMini(); $('dateLabel').focus(); } });
+window.addEventListener('resize', fitMemo);
+$('calPrev').onclick = () => { state.calMonth = addMonth(state.calMonth, -1); renderAll(); };
+$('calNext').onclick = () => { state.calMonth = addMonth(state.calMonth, 1); renderAll(); };
+$('memo').addEventListener('blur', flush);
+$('prevBtn').onclick = () => { flush(); state.date = shift(state.date, -1); $('status').textContent = ''; renderDay(); };
+$('nextBtn').onclick = () => { flush(); state.date = shift(state.date, 1); $('status').textContent = ''; renderDay(); };
+$('todayBtn').onclick = () => { flush(); state.date = kstToday(); $('status').textContent = ''; renderDay(); };
+$('verW').onclick = () => { state.ver = 'w'; renderDay(); };
+$('verK').onclick = () => { state.ver = 'k'; renderDay(); };
+$('tabDay').onclick = () => setView('day');
+$('tabAll').onclick = () => { flush(); state.calSel = state.date; state.calMonth = state.date.slice(0, 7); setView('all'); };
+
+// 본문은 날짜별 파일(data/days/날짜.json)에서 필요할 때 불러온다
+const loading = {};
+function ensureDay(d) {
+  if (d in state.days || loading[d]) return;
+  loading[d] = fetch('data/days/' + d + '.json', { cache: d >= shift(kstToday(), -1) ? 'no-cache' : 'default' })
+    .then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(x => { state.days[d] = x; delete loading[d]; if (d === state.date || d === state.calSel) render(); });
+}
+const _renderDay = renderDay; renderDay = () => { ensureDay(state.date); _renderDay(); };
+const _renderAll = renderAll; renderAll = () => { _renderAll(); ensureDay(state.calSel); };
+
+// 백업: 기록 전체를 파일로 내려받고, 다시 불러와 합친다
+$('exportBtn').onclick = () => {
+  flush();
+  const blob = new Blob([JSON.stringify({ app: 'qt-note', notes: loadNotes() }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '묵상노트-백업-' + kstToday() + '.json';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $('backupMsg').textContent = '백업 파일을 저장했어요.';
+};
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const got = JSON.parse(await f.text()); const add = got && got.notes;
+    if (!add || typeof add !== 'object') throw 0;
+    const all = loadNotes(); let k = 0;
+    for (const [d, n] of Object.entries(add)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !n) continue;
+      if (!all[d] || (n.updatedAt || '') > (all[d].updatedAt || '')) { all[d] = n; k++; }
+    }
+    localStorage.setItem(KEY, JSON.stringify(all)); state.notes = all; render();
+    $('backupMsg').textContent = k + '일치 기록을 불러왔어요.';
+  } catch { $('backupMsg').textContent = '묵상노트 백업 파일이 아니에요.'; }
+};
+
+state.notes = loadNotes(); state.loaded = true;
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+renderDay();
+</script>
+</body>
+</html>

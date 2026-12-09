@@ -37,6 +37,14 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+#dateLabel, #todayBtn, .tabs button { white-space: nowrap; flex: none; }
+@media (max-width: 420px) {
+  header { gap: 6px; }
+  .datenav button.arrow { width: 30px; }
+  #dateLabel { padding: 4px 4px; gap: 4px; }
+  #todayBtn { margin-left: 2px; padding: 2px 7px; }
+  .tabs button { padding: 4px 9px; }
+}
 h1, .passage, .hl-read, .memo-read p, .video .t { word-break: keep-all; overflow-wrap: anywhere; }
 body {
   background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.6;

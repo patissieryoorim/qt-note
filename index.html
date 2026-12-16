@@ -284,8 +284,9 @@ function renderVideos(day) {
   const cards = [];
   const ok = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id);
   if (day && ok(day.video)) cards.push({ id: day.video.id, t: day.video.title || '새벽기도회', s: '서울드림교회 · 유튜브에서 열기' });
-  for (const sm of (day && day.sermons) || []) if (ok(sm)) {
-    cards.push({ id: sm.id, t: sm.name || sm.title, s: ['주일 설교', sm.preacher, sm.passage].filter(Boolean).join(' · ') });
+  // 주일 낮 예배는 주일에 올라온 1~3부 실시간 영상만 (주중에 다시 올라오는 설교 영상은 링크로 넣지 않음)
+  for (const sv of (day && day.services) || []) if (ok(sv)) {
+    cards.push({ id: sv.id, t: `주일 ${sv.part}부 예배`, s: '서울드림교회 · 유튜브에서 열기' });
   }
   for (const c of cards) {
     const a = el('a', 'video'); a.href = 'https://www.youtube.com/watch?v=' + c.id; a.target = '_blank'; a.rel = 'noopener';

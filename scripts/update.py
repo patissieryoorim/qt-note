@@ -52,6 +52,12 @@ def main():
         v = q.video(d, items)
         if v:
             doc["video"] = v
+        # 주일 낮 예배(1~3부) 실시간 영상: 주일 당일 올라올 때 넣고, 한 번 들어온 부는 지우지 않는다
+        sv = {s["part"]: s for s in doc.get("services", [])}
+        for s in q.services(d, items):
+            sv.setdefault(s["part"], s)
+        if sv:
+            doc["services"] = [sv[k] for k in sorted(sv)]
         if doc and doc != old:
             save(d, doc)
             print(d, "갱신:", doc.get("ref", ""), "영상" if doc.get("video") else "")

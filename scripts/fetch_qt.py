@@ -149,6 +149,17 @@ def video(d, items):
     return None
 
 
+def services(d, items):
+    """주일 낮 예배 1~3부 실시간 영상: "[서울드림교회] 12월 13일 주일 1부 예배 (LIVE)" → [{id, title, part}]"""
+    y, m, dd = map(int, d.split("-"))
+    found = {}
+    for vid, title in items:
+        mm = re.search(rf"(^|\D){m}월\s*{dd}일\s*주일\s*([1-3])부\s*예배", title)
+        if mm and int(mm.group(2)) not in found:
+            found[int(mm.group(2))] = {"id": vid, "title": title, "part": int(mm.group(2))}
+    return [found[k] for k in sorted(found)]
+
+
 def sermons(items, skip):
     """주일 설교(1~3부): "[서울드림교회]제목_본문_OOO 목사_YYYYMMDD" → {날짜: [설교...]}"""
     out = {}
@@ -192,5 +203,8 @@ if __name__ == "__main__":
         v = video(d, items) if d >= Date.today().isoformat() else None
         if v:
             doc["video"] = v
+        sv = services(d, items) if d >= Date.today().isoformat() else []
+        if sv:
+            doc["services"] = sv
         json.dump(doc, open(f"{out}/{d}.json", "w"), ensure_ascii=False)
         print(d, doc["ref"], doc["title"], sum(len(s["verses"]) for s in doc["sections"]), "절", "영상" if v else "")

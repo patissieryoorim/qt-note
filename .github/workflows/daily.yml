@@ -2,8 +2,9 @@ name: 매일 본문 넣기
 
 on:
   schedule:
-    - cron: "10 21 * * *"   # 한국 시간 06:10
-    - cron: "0 23 * * *"    # 한국 시간 08:00 (새벽 영상이 늦게 올라온 날 대비)
+    # GitHub 예약 실행은 몇 시간씩 늦을 수 있어서, 15분마다 돌려 새벽 영상(9시 전)과 주일 예배 영상을 놓치지 않게 한다.
+    # 바뀐 게 없으면 저장·배포하지 않는다.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -20,6 +21,8 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,18 +32,28 @@ jobs:
         if: github.event_name != 'push'
         run: python3 -X utf8 scripts/update.py
       - name: 바뀐 내용 저장
+        id: save
         if: github.event_name != 'push'
         run: |
           git config user.name "qt-note-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
-          git diff --cached --quiet || (git commit -m "본문 $(TZ=Asia/Seoul date +%F)" && git push)
+          if git diff --cached --quiet; then echo "changed=no" >> "$GITHUB_OUTPUT"; else git commit -m "본문 $(TZ=Asia/Seoul date '+%F %H:%M')" && git push && echo "changed=yes" >> "$GITHUB_OUTPUT"; fi
+
+  deploy:
+    needs: update
+    if: github.event_name == 'push' || needs.update.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
       - id: deploy
         uses: actions/deploy-pages@v4
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}

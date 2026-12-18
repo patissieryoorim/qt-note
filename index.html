@@ -97,6 +97,12 @@ h1 { font-family: var(--font-scripture); font-weight: 700; font-size: 26px; line
 .passage .sh small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .passage h2 { font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--muted); margin: 6px 0 -6px; letter-spacing: .04em; }
 .passage p { margin: 0; }
+.passage[hidden], .fold[hidden] { display: none; }
+.fold { border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
+.fold summary { cursor: pointer; padding: 12px 0; font-size: 13px; font-weight: 600; color: var(--fg); }
+.fold summary small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.fold .foldbody { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; }
+.fold .foldbody .ver { align-self: flex-end; }
 .v { cursor: pointer; border-radius: 3px; transition: background-color .15s; -webkit-tap-highlight-color: transparent; }
 .v sup { font-family: var(--font-ui); font-size: 10px; color: var(--muted); margin-right: 3px; vertical-align: 5px; }
 .v.on { background: linear-gradient(transparent 45%, var(--mark) 45%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -175,7 +181,7 @@ textarea#memo { min-height: 140px; }
 
   <main id="dayView" class="wrap" style="gap:22px">
     <div class="titlebox">
-      <div class="refrow">
+      <div class="refrow" id="refrow">
         <span class="ref" id="ref"></span>
         <div class="ver" id="ver" role="group" aria-label="번역" hidden>
           <button id="verW" aria-pressed="true">우리말성경</button>
@@ -185,6 +191,8 @@ textarea#memo { min-height: 140px; }
       <h1 id="title"></h1>
     </div>
     <div class="videos" id="videos" hidden></div>
+    <section class="passage" id="churchPassage" hidden></section>
+    <details class="fold" id="qtFold" hidden><summary>생명의 삶<small id="qtSum"></small></summary><div class="foldbody" id="qtFoldBody"></div></details>
     <section class="passage" id="passage"></section>
     <section class="passage" id="sermonPassage" hidden></section>
     <p class="hint" id="hint" hidden>마음에 닿는 구절을 누르면 형광펜이 칠해져요.</p>
@@ -246,8 +254,9 @@ function renderDay() {
   const n = note(date);
   const hasQt = !!(day && (day.sections || []).length);
   const groups = sermonGroups(day);
-  $('ref').textContent = hasQt ? day.ref : groups.length ? '주일 설교' : '';
-  $('title').textContent = hasQt ? day.title : [...new Set(groups.map(g => g.name))].join(' / ');
+  const church = churchOf(day);
+  $('ref').textContent = church ? church.ref : hasQt ? day.ref : groups.length ? '주일 설교' : '';
+  $('title').textContent = church ? (church.title || church.name) : hasQt ? day.title : [...new Set(groups.map(g => g.name))].join(' / ');
 
   renderVideos(day);
 
@@ -255,10 +264,29 @@ function renderDay() {
   if (hasQt) {
     const hl = new Set(n.highlights || []);
     fillSections(box, secs(day), (si, v) => hl.has(v), (si, v) => toggle(v));
-  } else if (!groups.length) {
+  } else if (!groups.length && !church) {
     box.append(el('p', 'empty', !(date in state.days) ? '불러오는 중…' : date === today ? '오늘 본문은 아침 6시쯤 들어와요.' : '이 날의 본문은 없어요.'));
   }
   box.hidden = !box.childNodes.length;
+
+  // 교회 특별새벽기도회 기간: 교회 본문(개역개정)을 먼저 보여주고, 생명의 삶은 접어서 아래에 둔다
+  const cp = $('churchPassage'); cp.replaceChildren();
+  if (church) {
+    const hl = new Set((n.shl || {}).church || []);
+    const head = el('div', 'sh'); head.append(el('span', null, church.name), el('small', null, '개역개정'));
+    cp.append(head);
+    fillSections(cp, church.sections, (si, v) => hl.has(`${si}.${v}`), (si, v) => toggleSermon('church', `${si}.${v}`));
+  }
+  cp.hidden = !church;
+  const fold = $('qtFold'), folded = !!church && hasQt;
+  if (folded) {
+    $('qtSum').textContent = `${day.ref} · ${day.title}`;
+    $('qtFoldBody').append($('ver'), box);
+    if (fold.dataset.date !== date) { fold.open = false; fold.dataset.date = date; }
+  } else {
+    $('refrow').append($('ver')); fold.after(box);
+  }
+  fold.hidden = !folded;
 
   // 주일 설교 본문(개역개정) — 목사님별로, 같은 본문이면 한 번만
   const sp = $('sermonPassage'); sp.replaceChildren();
@@ -272,7 +300,7 @@ function renderDay() {
 
   $('ver').hidden = !(hasQt && day.sectionsGae);
   $('verW').setAttribute('aria-pressed', state.ver === 'w'); $('verK').setAttribute('aria-pressed', state.ver === 'k');
-  $('hint').hidden = !(hasQt || groups.length) || hlCount(n) > 0;
+  $('hint').hidden = !(hasQt || groups.length || church) || hlCount(n) > 0;
   if (dict.on && dict.date !== date) dict.api.stop().catch(() => {});
   if (document.activeElement !== $('memo') && !(dict.on && dict.date === date)) $('memo').value = n.memo || '';
   fitMemo();
@@ -327,6 +355,10 @@ function sermonGroups(day) {
   }
   return groups;
 }
+
+// 교회 특별새벽기도회 본문 (data/special.json에 적은 날만 들어옴)
+const churchOf = day => (day && day.church && (day.church.sections || []).length)
+  ? { name: '서울드림교회 특별새벽기도회', ...day.church } : null;
 
 const hlCount = n => (n.highlights || []).length + Object.values(n.shl || {}).reduce((a, x) => a + x.length, 0);
 
@@ -432,14 +464,13 @@ function verseBlocks(ref, highlights, sections) {
 // 한 날의 형광펜 구절 전부: 생명의 삶 본문 + 주일 설교 본문(소제목마다 책·장이 다를 수 있음)
 function allBlocks(date) {
   const day = state.days[date], n = note(date); if (!day) return [];
-  const out = (day.sections || []).length ? verseBlocks(day.ref, n.highlights || [], secs(day)) : [];
-  for (const g of sermonGroups(day)) {
-    const keys = (n.shl || {})[g.key] || [];
-    g.sections.forEach((sec, si) => {
-      const nums = keys.filter(k => k.startsWith(si + '.')).map(k => +k.split('.')[1]);
-      out.push(...verseBlocks(sec.h, nums, [sec]));
-    });
-  }
+  const shl = n.shl || {};
+  const fromShl = (key, sections) => sections.flatMap((sec, si) =>
+    verseBlocks(sec.h, (shl[key] || []).filter(k => k.startsWith(si + '.')).map(k => +k.split('.')[1]), [sec]));
+  const church = churchOf(day);
+  const out = church ? fromShl('church', church.sections) : [];
+  if ((day.sections || []).length) out.push(...verseBlocks(day.ref, n.highlights || [], secs(day)));
+  for (const g of sermonGroups(day)) out.push(...fromShl(g.key, g.sections));
   return out;
 }
 

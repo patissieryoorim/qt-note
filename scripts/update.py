@@ -49,6 +49,15 @@ def main():
         if w and k:
             w["sectionsGae"] = k["sections"]
             doc.update(w)
+        # 교회 특별새벽기도회 기간(data/special.json에 적은 날)엔 교회 본문을 church 필드로
+        try:
+            c = q.special(d)
+            if c:
+                doc["church"] = c
+            else:
+                doc.pop("church", None)
+        except Exception as e:
+            print(d, "교회 본문 실패:", e)
         v = q.video(d, items)
         if v:
             doc["video"] = v

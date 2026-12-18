@@ -2,12 +2,14 @@
 
 사용: python3 fetch_qt.py 2026-12-04 [2026-12-05 ...] --out DIR
 """
-import html, json, re, sys, unicodedata, urllib.request
+import html, json, os, re, sys, unicodedata, urllib.request
 from datetime import date as Date
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130 Safari/537.36"
 CHANNEL = "UCqiK2ueYzLrH-7TlxM9kQ2Q"  # 서울드림교회
 NEXTDREAM = "PLj4Pg2i55MPkBWlMGIUfvGZmnE031R3Zw"  # 재생목록 "주일 설교 l 넥스트드림" — 1~3부가 아니라서 뺀다
+# 교회 특별새벽기도회 본문표 {"2027-01-04": {"ref": "느헤미야 1:1-11", "title": "설교 제목(선택)"}} — 웹사이트 저장소에 둔다
+SPECIAL_URL = "https://raw.githubusercontent.com/patissieryoorim/qt-note/main/data/special.json"
 
 
 def get(url, enc="utf-8"):
@@ -129,6 +131,22 @@ def sermon_sections(passage_ref):
     return secs
 
 
+_special = None
+
+
+def special(d):
+    """교회 특별새벽기도회 기간이면 그날 교회 본문(개역개정) → {name?, ref, title?, sections}, 아니면 None.
+    본문표는 저장소의 data/special.json(있으면) 또는 SPECIAL_URL. 본문을 못 가져오면 예외를 그대로 낸다."""
+    global _special
+    if _special is None:
+        local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "special.json")
+        _special = json.load(open(local, encoding="utf-8")) if os.path.exists(local) else json.loads(get(SPECIAL_URL))
+    e = _special.get(d)
+    if not e or not e.get("ref"):
+        return None
+    secs = sermon_sections(e["ref"])
+    return {**e, "sections": secs} if secs else None
+
 def nextdream_ids():
     xml = get(f"https://www.youtube.com/feeds/videos.xml?playlist_id={NEXTDREAM}")
     return set(re.findall(r"<yt:videoId>([^<]+)</yt:videoId>", xml))
@@ -200,6 +218,9 @@ if __name__ == "__main__":
             print(d, "본문 없음")
             continue
         doc["sectionsGae"] = gae["sections"]
+        c = special(d)
+        if c:
+            doc["church"] = c
         v = video(d, items) if d >= Date.today().isoformat() else None
         if v:
             doc["video"] = v
@@ -207,4 +228,5 @@ if __name__ == "__main__":
         if sv:
             doc["services"] = sv
         json.dump(doc, open(f"{out}/{d}.json", "w"), ensure_ascii=False)
-        print(d, doc["ref"], doc["title"], sum(len(s["verses"]) for s in doc["sections"]), "절", "영상" if v else "")
+        print(d, doc["ref"], doc["title"], sum(len(s["verses"]) for s in doc["sections"]), "절", "영상" if v else "",
+              "교회 본문: " + c["ref"] if c else "")

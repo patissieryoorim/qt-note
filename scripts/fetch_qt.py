@@ -159,6 +159,33 @@ def feed():
         r"<yt:videoId>([^<]+)</yt:videoId>\s*<yt:channelId>[^<]*</yt:channelId>\s*<title>([^<]+)</title>", xml)]
 
 
+
+def streams(limit=12):
+    """채널 '실시간' 탭의 최근 방송 → [(id, 제목)]. RSS 피드가 막히거나(503) 늦을 때를 대비한다.
+    오래된 방송은 연도 없이 같은 날짜 제목이 있을 수 있어 최근 것만 본다."""
+    s = get(f"https://www.youtube.com/channel/{CHANNEL}/streams")
+    out = []
+    for ch in s.split('"lockupViewModel":')[1:limit + 1]:
+        c = re.search(r'"contentId":"([\w-]{11})"', ch)
+        t = re.search(r'"title":\{"content":"((?:[^"\\]|\\.)*)"', ch)
+        if c and t:
+            out.append((c.group(1), unicodedata.normalize("NFC", json.loads('"' + t.group(1) + '"'))))
+    return out
+
+
+def channel_items():
+    """RSS 피드 + 실시간 탭. 한쪽이 실패해도 다른 쪽으로 계속한다 (둘 다 실패하면 예외)."""
+    items, errs = [], []
+    for f in (feed, streams):
+        try:
+            items += f()
+        except Exception as e:
+            errs.append(f"{f.__name__}: {e}")
+            print(f.__name__, "실패:", e)
+    if len(errs) == 2:
+        raise RuntimeError("; ".join(errs))
+    return items
+
 def video(d, items):
     y, m, dd = map(int, d.split("-"))
     for vid, title in items:
@@ -168,11 +195,12 @@ def video(d, items):
 
 
 def services(d, items):
-    """주일 낮 예배 1~3부 실시간 영상: "[서울드림교회] 12월 13일 주일 1부 예배 (LIVE)" → [{id, title, part}]"""
+    """주일 낮 예배 1~3부 실시간 영상: "[서울드림교회] 12월 20일 주일 예배 1부 (LIVE)" → [{id, title, part}]"""
     y, m, dd = map(int, d.split("-"))
     found = {}
     for vid, title in items:
-        mm = re.search(rf"(^|\D){m}월\s*{dd}일\s*주일\s*([1-3])부\s*예배", title)
+        # "주일 1부 예배"와 "주일 예배 1부" 두 가지 제목이 다 쓰인다
+        mm = re.search(rf"(^|\D){m}월\s*{dd}일\s*주일\s*(?:예배\s*)?([1-3])부", title)
         if mm and int(mm.group(2)) not in found:
             found[int(mm.group(2))] = {"id": vid, "title": title, "part": int(mm.group(2))}
     return [found[k] for k in sorted(found)]
@@ -205,9 +233,13 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     out = args[args.index("--out") + 1] if "--out" in args else "."
     dates = [a for a in args if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a)]
-    items = feed()
-    skip = nextdream_ids()
-    sm = sermons(items, skip)
+    items = channel_items()
+    try:
+        skip = nextdream_ids()
+        sm = sermons(items, skip)
+    except Exception as e:  # 넥스트드림 목록을 모르면 주일 설교는 이번엔 건너뛴다 (잘못 넣지 않도록)
+        print("넥스트드림 목록 실패, 주일 설교 건너뜀:", e)
+        skip, sm = set(), {}
     json.dump(sm, open(f"{out}/sermons.json", "w"), ensure_ascii=False)
     json.dump(sorted(skip), open(f"{out}/exclude.json", "w"))
     print("주일 설교:", {k: len(v) for k, v in sm.items()})

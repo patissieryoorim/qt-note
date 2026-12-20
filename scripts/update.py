@@ -34,8 +34,12 @@ def main():
     os.makedirs(DAYS, exist_ok=True)
     today = datetime.now(KST).date()
     dates = sys.argv[1:] or [str(today - timedelta(days=1)), str(today)]
-    items = q.feed()
-    skip = q.nextdream_ids()
+    items = q.channel_items()
+    try:
+        skip = q.nextdream_ids()
+    except Exception as e:  # 넥스트드림 목록을 모르면 주일 설교는 이번엔 건너뛴다 (잘못 넣지 않도록)
+        print("넥스트드림 목록 실패, 주일 설교 건너뜀:", e)
+        skip = None
 
     for d in dates:
         old = load(d)
@@ -73,7 +77,7 @@ def main():
         else:
             print(d, "변화 없음")
 
-    for d, found in q.sermons(items, skip).items():
+    for d, found in (q.sermons(items, skip) if skip is not None else {}).items():
         doc = load(d)
         cur = {s["id"]: s for s in doc.get("sermons", []) if s.get("id") not in skip}
         for s in found:
